@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCCN – China–Europe Consulting & Industrial Services</title>
+    <link rel="stylesheet" href="styles/style.css" />
+<script>
+// VFS Asset Interceptor - Auto-injected by OSW Studio
+(function() {
+  const vfsBlobUrls = {"/data.json":"blob:https://otst-osw-studio.hf.space/5f7d0b6a-6351-4b50-beb8-267c739f72df","/china-europe.jpg":"blob:https://otst-osw-studio.hf.space/708c0aa5-82ac-4463-8414-fba5491f179a","/hero-plant.jpg":"blob:https://otst-osw-studio.hf.space/9e027bb5-a176-4445-af19-8daeaab7fa1a","/scripts/main.js":"blob:https://otst-osw-studio.hf.space/19a81a83-7a03-476b-8bb8-61e0a48ea96b"};
+  
+  // Helper function to resolve VFS paths to blob URLs
+  function resolveVfsUrl(url) {
+    if (!url || typeof url !== 'string') return url;
+    if (url.startsWith('/assets/') && vfsBlobUrls[url]) {
+      return vfsBlobUrls[url];
+    }
+    return url;
+  }
+  
+  // Intercept Image src setter to handle ALL image loading
+  const originalSrcDescriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {
+    get: function() {
+      return originalSrcDescriptor.get.call(this);
+    },
+    set: function(value) {
+      const resolvedUrl = resolveVfsUrl(value);
+      return originalSrcDescriptor.set.call(this, resolvedUrl);
+    },
+    enumerable: true,
+    configurable: true
+  });
+  
+  // Intercept setAttribute for src attributes
+  const originalSetAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function(name, value) {
+    if ((name === 'src' || name === 'href') && this instanceof HTMLImageElement) {
+      value = resolveVfsUrl(value);
+    }
+    return originalSetAttribute.call(this, name, value);
+  };
+  
+  // Intercept innerHTML to catch template-generated images
+  const originalInnerHTMLDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  Object.defineProperty(Element.prototype, 'innerHTML', {
+    get: function() {
+      return originalInnerHTMLDescriptor.get.call(this);
+    },
+    set: function(value) {
+      if (typeof value === 'string' && value.includes('/assets/')) {
+        // Replace asset URLs in the HTML string before setting
+        const srcRegex = new RegExp('src=["\']([^"\']*/assets/[^"\']*)["\']', 'g');
+        value = value.replace(srcRegex, function(match, url) {
+          const resolvedUrl = resolveVfsUrl(url);
+          if (resolvedUrl !== url) {
+            return match.replace(url, resolvedUrl);
+          }
+          return match;
+        });
+      }
+      return originalInnerHTMLDescriptor.set.call(this, value);
+    },
+    enumerable: true,
+    configurable: true
+  });
+  
+  // Intercept Image constructor
+  const OriginalImage = window.Image;
+  window.Image = function(...args) {
+    const img = new OriginalImage(...args);
+    // Override src setter for this instance too
+    const descriptor = Object.getOwnPropertyDescriptor(img, 'src') || 
+                      Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    if (descriptor) {
+      Object.defineProperty(img, 'src', {
+        get: descriptor.get,
+        set: function(value) {
+          const resolvedUrl = resolveVfsUrl(value);
+          return originalSrcDescriptor.set.call(this, resolvedUrl);
+        },
+        enumerable: true,
+        configurable: true
+      });
+    }
+    return img;
+  };
+  // Preserve original Image properties
+  Object.setPrototypeOf(window.Image, OriginalImage);
+  window.Image.prototype = OriginalImage.prototype;
+  
+  // Intercept createElement for img elements
+  const originalCreateElement = document.createElement;
+  document.createElement = function(tagName, options) {
+    const element = originalCreateElement.call(this, tagName, options);
+    if (tagName.toLowerCase() === 'img') {
+      const originalSrcDescriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+      Object.defineProperty(element, 'src', {
+        get: function() {
+          return originalSrcDescriptor.get.call(this);
+        },
+        set: function(value) {
+          const resolvedUrl = resolveVfsUrl(value);
+          return originalSrcDescriptor.set.call(this, resolvedUrl);
+        },
+        enumerable: true,
+        configurable: true
+      });
+    }
+    return element;
+  };
+  
+  // Intercept fetch requests to VFS assets
+  const originalFetch = window.fetch;
+  window.fetch = function(input, init) {
+    const url = typeof input === 'string' ? input : input.url;
+    const resolvedUrl = resolveVfsUrl(url);
+    
+    if (resolvedUrl !== url) {
+      return originalFetch(resolvedUrl, init);
+    }
+    
+    return originalFetch(input, init);
+  };
+  
+  // Intercept XMLHttpRequest for older code
+  const OriginalXHR = window.XMLHttpRequest;
+  window.XMLHttpRequest = function() {
+    const xhr = new OriginalXHR();
+    const originalOpen = xhr.open;
+    
+    xhr.open = function(method, url, ...args) {
+      const resolvedUrl = resolveVfsUrl(url);
+      return originalOpen.call(this, method, resolvedUrl, ...args);
+    };
+    
+    return xhr;
+  };
+  
+  // Process any existing images in the DOM when ready
+  function processExistingImages() {
+    const images = document.querySelectorAll('img[src*="/assets/"]');
+    images.forEach(img => {
+      const currentSrc = img.src;
+      const resolvedSrc = resolveVfsUrl(currentSrc);
+      if (resolvedSrc !== currentSrc) {
+        img.src = resolvedSrc;
+      }
+    });
+  }
+  
+  // Use MutationObserver to catch dynamically added images
+  function setupMutationObserver() {
+    if (typeof MutationObserver !== 'undefined') {
+      const observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+          mutation.addedNodes.forEach(function(node) {
+            if (node.nodeType === 1) { // Element node
+              if (node.tagName === 'IMG' && node.src && node.src.includes('/assets/')) {
+                const resolvedSrc = resolveVfsUrl(node.src);
+                if (resolvedSrc !== node.src) {
+                  node.src = resolvedSrc;
+                }
+              }
+              // Also check children
+              const childImages = node.querySelectorAll && node.querySelectorAll('img[src*="/assets/"]');
+              if (childImages) {
+                childImages.forEach(img => {
+                  const resolvedSrc = resolveVfsUrl(img.src);
+                  if (resolvedSrc !== img.src) {
+                    img.src = resolvedSrc;
+                  }
+                });
+              }
+            }
+          });
+        });
+      });
+      
+      observer.observe(document.body || document.documentElement, {
+        childList: true,
+        subtree: true
+      });
+    }
+  }
+  
+  // Setup everything when DOM is ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      processExistingImages();
+      setupMutationObserver();
+    });
+  } else {
+    processExistingImages();
+    setupMutationObserver();
+  }
+})();
+</script>
+</head>
+
+<body>
+    <!-- HEADER -->
+    <header id="header">
+        <div class="container header-content">
+            <div class="logo">MCCN</div>
+            <nav class="nav">
+                <a href="#home">Home</a>
+                <a href="#about">About</a>
+                <a href="#services">Services</a>
+                <a href="#china-europe">China–Europe Focus</a>
+                <a href="#global">Global Reach</a>
+                <a href="#contact">Contact</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- HERO -->
+    <section id="home" class="hero">
+        <div class="container">
+            <h1>MCCN – China–Europe Industrial & Trading Consultancy</h1>
+            <p>
+                A Hong Kong–based Chinese consulting company with deep expertise in industrial plants,
+                logistics services, trading, sourcing, and managerial & operational consulting.
+            </p>
+            <p>
+                We connect China and Europe with precision, experience, and on-the-ground industrial knowledge.
+            </p>
+            <div class="hero-buttons">
+                <a href="#services" class="btn">Explore Services</a>
+                <a href="#contact" class="btn secondary">Contact MCCN</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about" class="section">
+        <div class="container two-columns">
+            <div>
+                <h2>About MCCN</h2>
+                <p>
+                    MCCN is a Chinese consultancy based in Hong Kong, operating worldwide with a strong focus 
+                    on industrial plants, logistics services, and managerial & operational consulting. 
+                    Our mission is to support companies in building and managing cross-border industrial and 
+                    commercial projects, particularly between China and Europe.
+                </p>
+
+                <p>
+                    With decades of field experience, we bring hands-on industrial know-how, clear execution 
+                    capability, and a structured, traditional approach to business.
+                </p>
+            </div>
+
+            <div>
+                <h3>Key Strengths</h3>
+                <ul class="list">
+                    <li>Hands-on industrial and operational know-how</li>
+                    <li>Managerial & operational consulting</li>
+                    <li>Bridging China and Europe</li>
+                    <li>Global network of partners and suppliers</li>
+                    <li>Experience with complex industrial projects</li>
+                </ul>
+
+                <h3>Our Approach</h3>
+                <ol class="list">
+                    <li>Assessment</li>
+                    <li>Design & Structuring</li>
+                    <li>Execution & Long-Term Support</li>
+                </ol>
+            </div>
+        </div>
+    </section>
+
+    <!-- SERVICES -->
+    <section id="services" class="section bg-light">
+        <div class="container">
+            <h2>Services</h2>
+
+            <div class="cards">
+
+                <div class="card">
+                    <h3>Managerial & Operational Consulting</h3>
+                    <p>
+                        Performance improvement, process optimization, operational excellence, and 
+                        organizational support for industrial and commercial projects.
+                    </p>
+                </div>
+
+                <div class="card">
+                    <h3>Trading</h3>
+                    <p>
+                        International trading of industrial products, components, and equipment, 
+                        with strong experience in China–Europe transactions.
+                    </p>
+                </div>
+
+                <div class="card">
+                    <h3>Sourcing</h3>
+                    <p>
+                        Supplier search, qualification, negotiation, and long-term coordination 
+                        across key Chinese and Asian industrial regions.
+                    </p>
+                </div>
+
+                <div class="card">
+                    <h3>Specialized Plants & Equipment</h3>
+                    <p>
+                        Support for the supply of specialized industrial plants, custom machinery, 
+                        and technical coordination with manufacturers.
+                    </p>
+                </div>
+
+                <div class="card">
+                    <h3>Logistics & Project Coordination</h3>
+                    <p>
+                        Logistics solutions, Asian–European coordination, and multi-phase project 
+                        support for complex industrial operations.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- CHINA–EUROPE FOCUS -->
+    <section id="china-europe" class="section">
+    <div class="container two-columns">
+        <div>
+            <h2>China–Europe Focus</h2>
+            <p>
+                Our core specialization lies in building and managing organizational and commercial 
+                interactions between China and Europe. MCCN understands both business cultures, 
+                industrial standards, and operational realities on the ground.
+            </p>
+
+            <ul class="list">
+                <li>Support for European companies entering China</li>
+                <li>Assistance for Chinese companies approaching Europe</li>
+                <li>Cross-cultural communication and negotiation</li>
+                <li>Technical and industrial alignment between regions</li>
+            </ul>
+        </div>
+
+        <div>
+            <img src="blob:https://otst-osw-studio.hf.space/708c0aa5-82ac-4463-8414-fba5491f179a" alt="Industrial plant with automation" class="side-image" />
+        </div>
+    </div>
+                <div class="visual-block">
+                    China ↔ Europe
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- GLOBAL REACH -->
+    <section id="global" class="section bg-light">
+        <div class="container">
+            <h2>Global Reach</h2>
+            <p>
+                MCCN operates worldwide, with a structured presence across Asia and Europe.
+            </p>
+
+            <div class="cards">
+                <div class="card small">
+                    <h3>Hong Kong</h3>
+                    <p>Headquarters</p>
+                </div>
+
+                <div class="card small">
+                    <h3>Mainland China</h3>
+                    <p>Industrial & sourcing network</p>
+                </div>
+
+                <div class="card small">
+                    <h3>Europe</h3>
+                    <p>Commercial & operational partnerships</p>
+                </div>
+
+                <div class="card small">
+                    <h3>Worldwide</h3>
+                    <p>Project-based support</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CONTACT -->
+    
+
+<section id="contact" class="section">
+    <div class="container">
+        <h2>Contact MCCN</h2>
+        <p>
+            For consulting, trading, sourcing, or specialized industrial projects,
+            you can contact MCCN directly through our Hong Kong office or via the form below.
+        </p>
+
+        <div class="contact-layout">
+            <!-- LEFT COLUMN — COMPANY DETAILS -->
+            <div class="contact-details">
+                <h3>Company Details</h3>
+
+                <p><strong>MCCN Limited</strong></p>
+
+                <p>
+                    Unit 304–7, 3/F, Laford Centre<br />
+                    Cheung Sha Wan, Kowloon, Hong Kong
+                </p>
+
+                <p><strong>Primary Contact</strong><br>
+                    Mrs. Ruby Lee
+                </p>
+
+                <p>
+                    Email (general):
+                    <a href="mailto:admin@mccn-hk.com">admin@mccn-hk.com</a><br>
+                    Email (direct):
+                    <a href="mailto:operation@mccn-hk.com">operation@mccn-hk.com</a>
+                </p>
+
+                <p>
+                    Phone / WhatsApp:
+                    <a href="tel:+85229158189">+852 2915 8189</a>
+                </p>
+
+                <p class="contact-note">
+                    MCCN focuses on structured industrial and commercial projects.
+                    Please include basic project information and timelines in your message.
+                </p>
+            </div>
+
+            <!-- RIGHT COLUMN — FORM -->
+            <div class="contact-box">
+                <h3>Project Enquiry Form</h3>
+                <p>Please provide your contact details and a short description of your project.</p>
+
+                <form class="contact-form">
+                    <input type="text" placeholder="Name" required />
+                    <input type="text" placeholder="Company" />
+                    <input type="email" placeholder="Email" required />
+                    <textarea placeholder="Project description / request" required></textarea>
+                    <button type="submit">Send Message</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer>
+    <div class="container footer-layout">
+        <div class="footer-left">
+            <p><strong>MCCN Limited</strong></p>
+            <p>Connecting China and Europe with industrial &amp; commercial expertise.</p>
+        </div>
+        <div class="footer-right">
+            <p>Hong Kong • Mainland China • Europe</p>
+            <p class="footer-meta">
+                © 2025 MCCN Limited. All rights reserved.
+                &nbsp;|&nbsp; <a href="#">Legal notice</a> &nbsp;|&nbsp; <a href="#">Privacy</a>
+            </p>
+        </div>
+    </div>
+</footer>
+</body>
+</html>
